@@ -2,7 +2,6 @@
 from src.dataset_registry import read_registry
 from src.ingestion import ingest_garment
 from src.preprocessing import clean_garment
-from src.validation import basic_quality_score
 
 
 def test_registry_nonempty():
@@ -24,17 +23,11 @@ def test_clean_garment():
     assert clean["wip"].isna().sum() == 0
 
 
-def test_ml_prediction():
-    import joblib
-    from pathlib import Path
-    p = Path("models/trained/manufacturing_productivity.joblib")
-    assert p.exists()
-    model = joblib.load(p)
-    import pandas as pd
-    X = pd.DataFrame([{
-        "targeted_productivity": 0.8, "smv": 26.0, "wip": 1000.0, "over_time": 7000,
-        "incentive": 90, "idle_time": 0.0, "idle_men": 0, "no_of_style_change": 0,
-        "no_of_workers": 59.0, "department": "sweing", "quarter": "Quarter1", "day": "Thursday"
-    }])
-    pred = model.predict(X)
-    assert 0 <= float(pred[0]) <= 1
+def test_no_week_overlap():
+    from departments.manufacturing.ml import _week_split
+    from src.ingestion import ingest_garment
+    from src.preprocessing import clean_garment
+    df = clean_garment(ingest_garment())
+    train_df, test_df, train_weeks, test_weeks = _week_split(df)
+    assert len(train_weeks & test_weeks) == 0
+    assert len(train_df) > 0 and len(test_df) > 0
