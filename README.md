@@ -21,4 +21,3 @@ ruff check .
 
 ## License
 MIT (code only; third-party data governed by their licences).
-EOF

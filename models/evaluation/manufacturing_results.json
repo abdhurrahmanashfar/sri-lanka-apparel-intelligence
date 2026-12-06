@@ -1,29 +1,41 @@
 {
   "best": "random_forest",
   "results": {
+    "dummy_mean": {
+      "mae": 0.1273,
+      "rmse": 0.1631,
+      "r2": -0.007,
+      "cv_r2_mean": -0.0358,
+      "cv_r2_std": 0.0343
+    },
     "linear_regression": {
       "mae": 0.1094,
       "rmse": 0.1484,
       "r2": 0.1665,
-      "cv_r2": -11.9742
+      "cv_r2_mean": -16.8595,
+      "cv_r2_std": 33.417
     },
     "random_forest": {
       "mae": 0.067,
       "rmse": 0.1082,
       "r2": 0.5567,
-      "cv_r2": 0.3752
+      "cv_r2_mean": 0.4048,
+      "cv_r2_std": 0.1116
     },
     "gradient_boosting": {
       "mae": 0.0776,
       "rmse": 0.1196,
       "r2": 0.4589,
-      "cv_r2": 0.3901
+      "cv_r2_mean": 0.4394,
+      "cv_r2_std": 0.136
     },
     "xgboost": {
       "mae": 0.0705,
       "rmse": 0.1181,
       "r2": 0.4721,
-      "cv_r2": 0.1714
+      "cv_r2_mean": 0.2173,
+      "cv_r2_std": 0.2116
     }
-  }
+  },
+  "validation": "GroupKFold by week + 20% holdout"
 }
