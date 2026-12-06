@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Data (raw/interim/processed excluded by default; keep metadata)
+data/raw/
+data/interim/
+data/processed/
+*.csv
+*.parquet
+*.xlsx
+*.zip
+!data/metadata/
+!datasets/registry/*.csv
+!datasets/registry/*.json
+
+# Models
+models/trained/*.joblib
+models/trained/*.pkl
+models/trained/*.pt
+
+# Secrets
+.env
+*.key
+*.token
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+*.log
+logs/
+
+# Streamlit
+.streamlit/secrets.toml
