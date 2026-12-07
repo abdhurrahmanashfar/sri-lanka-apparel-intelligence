@@ -10,16 +10,16 @@
       "cv_r2_std": 5.9722
     },
     "random_forest": {
-      "cv_r2_mean": 0.3944,
-      "cv_r2_std": 0.0907,
-      "holdout_mae": 0.0965,
-      "holdout_rmse": 0.1425,
-      "holdout_r2": 0.248,
+      "cv_r2_mean": 0.395,
+      "cv_r2_std": 0.0895,
+      "holdout_mae": 0.0962,
+      "holdout_rmse": 0.1424,
+      "holdout_r2": 0.2494,
       "dummy_holdout_r2": -0.063
     },
     "gradient_boosting": {
-      "cv_r2_mean": 0.391,
-      "cv_r2_std": 0.091
+      "cv_r2_mean": 0.392,
+      "cv_r2_std": 0.0899
     },
     "xgboost": {
       "cv_r2_mean": 0.2435,
