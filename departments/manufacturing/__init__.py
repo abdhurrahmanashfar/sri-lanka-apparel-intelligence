@@ -449,11 +449,27 @@ def feature_importance_chart_manufacturing(model, feature_names: list[str], heig
     """Feature importance from trained model."""
     if hasattr(model, "named_steps"):
         model_step = model.named_steps.get("model")
-        if hasattr(model_step, "feature_importances_"):
+        preprocessor = model.named_steps.get("pre")
+        if hasattr(model_step, "feature_importances_") and preprocessor is not None:
             importances = model_step.feature_importances_
+            # Get feature names from preprocessor (after OneHotEncoding)
+            try:
+                cat_encoder = preprocessor.named_transformers_["cat"]
+                cat_features = cat_encoder.get_feature_names_out(["department", "quarter", "day"])
+                all_features = list(feature_names[:9]) + list(cat_features)  # 9 numerical + encoded categorical
+            except (AttributeError, KeyError):
+                all_features = feature_names
+            
             # Map feature names to display names
-            display_names = [DISPLAY_LABELS.get(f, f.replace("_", " ").title()) for f in feature_names]
-            return feature_importance_chart(display_names, importances, "Feature Importance (Random Forest)", height=height)
+            display_names = [DISPLAY_LABELS.get(f, f.replace("_", " ").title()) for f in all_features]
+            
+            # Ensure lengths match
+            if len(display_names) == len(importances):
+                return feature_importance_chart(display_names, importances, "Feature Importance (Random Forest)", height=height)
+            else:
+                # Fallback: use generic names
+                display_names = [f"Feature {i}" for i in range(len(importances))]
+                return feature_importance_chart(display_names, importances, "Feature Importance (Random Forest)", height=height)
     return go.Figure()
 
 
