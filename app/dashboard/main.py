@@ -48,14 +48,16 @@ inject_theme()
 st.sidebar.title("Sri Lanka Apparel Intelligence")
 st.sidebar.caption("Enterprise Decision Intelligence Platform")
 
-page = st.sidebar.radio("Navigation", [
+# Build navigation dynamically based on data availability
+reg = read_registry()
+has_manufacturing = any(r.get("acquisition_status") == "VERIFIED_DOWNLOADED" for r in reg)
+
+nav_pages = [
     "📊 Executive Overview",
-    "🏭 Manufacturing & Production",
-    "🔍 Quality Assurance",
-    "🚚 Supply Chain & Trade",
-    "👥 Human Resources",
-    "💰 Finance & Business Performance",
-    "🌱 Sustainability & Energy",
+]
+if has_manufacturing:
+    nav_pages.append("🏭 Manufacturing & Production")
+nav_pages.extend([
     "📋 Data Governance & Quality",
     "🔒 Data Security & Protection",
     "🎯 Decision Support Centre",
@@ -63,6 +65,8 @@ page = st.sidebar.radio("Navigation", [
     "🤖 ML Models",
     "ℹ️ About & Methodology",
 ])
+
+page = st.sidebar.radio("Navigation", nav_pages)
 
 st.title(APP_TITLE)
 st.caption("Independent research & portfolio project. Not affiliated with MAS Holdings.")
@@ -83,7 +87,6 @@ if page == "📊 Executive Overview":
     st.header("Executive Overview")
     st.markdown("Key performance indicators and cross-domain insights from verified data sources")
     
-    reg = read_registry()
     df = None
     try:
         df = load_garment()
@@ -97,13 +100,13 @@ if page == "📊 Executive Overview":
     if df is not None:
         s = productivity_summary(df)
         c1.metric("Garment Records", f"{s['records']:,}")
-        c2.metric("Mean Actual Productivity", f"{s['mean_actual']:.1%}")
-        c3.metric("Mean Targeted", f"{s['mean_targeted']:.1%}")
-        c4.metric("Avg Gap (Actual - Target)", f"{s['gap']:+.2%}", delta_color="inverse" if s['gap'] < 0 else "normal")
+        c2.metric("Mean Actual Productivity", f"{s['mean_actual_pct']:.1f}%")
+        c3.metric("Mean Targeted Productivity", f"{s['mean_targeted_pct']:.1f}%")
+        c4.metric("Avg Gap (Actual - Target)", f"{s['gap_pct']:+.1f} pp", delta_color="inverse" if s['gap_pct'] < 0 else "normal")
     else:
         c1.metric("Garment Records", "—")
         c2.metric("Mean Actual Productivity", "—")
-        c3.metric("Mean Targeted", "—")
+        c3.metric("Mean Targeted Productivity", "—")
         c4.metric("Avg Gap", "—")
     
     # Dataset coverage
@@ -125,27 +128,27 @@ if page == "📊 Executive Overview":
         col1, col2 = st.columns(2)
         with col1:
             fig = productivity_trend_chart(df, height=350)
-            chart_container(fig, "Daily Productivity Trend", source="UCI Garment Productivity Dataset", period="2015")
+            chart_container(fig, "Daily Actual vs Targeted Productivity", source="UCI Garment Productivity Dataset", period="2015")
         with col2:
             fig = productivity_by_department_chart(df, height=350)
-            chart_container(fig, "Productivity by Department", source="UCI Garment Productivity Dataset", period="2015")
+            chart_container(fig, "Average Productivity by Department", source="UCI Garment Productivity Dataset", period="2015")
         
         col3, col4 = st.columns(2)
         with col3:
             fig = productivity_distribution_chart(df, height=350)
-            chart_container(fig, "Productivity Distribution", source="UCI Garment Productivity Dataset", period="2015")
+            chart_container(fig, "Distribution of Actual Productivity", source="UCI Garment Productivity Dataset", period="2015")
         with col4:
             fig = productivity_by_team_chart(df, height=350)
-            chart_container(fig, "Top 15 Teams by Productivity", source="UCI Garment Productivity Dataset", period="2015")
+            chart_container(fig, "Top 15 Production Teams by Average Productivity", source="UCI Garment Productivity Dataset", period="2015")
         
         # Additional charts
         col5, col6 = st.columns(2)
         with col5:
             fig = quarterly_productivity_chart(df, height=350)
-            chart_container(fig, "Quarterly Productivity", source="UCI Garment Productivity Dataset", period="2015")
+            chart_container(fig, "Quarterly Productivity: Actual vs Targeted", source="UCI Garment Productivity Dataset", period="2015")
         with col6:
             fig = day_of_week_chart(df, height=350)
-            chart_container(fig, "Productivity by Day of Week", source="UCI Garment Productivity Dataset", period="2015")
+            chart_container(fig, "Average Productivity by Day of Week", source="UCI Garment Productivity Dataset", period="2015")
     else:
         empty_state("Manufacturing data not available. Run ingestion pipeline to load UCI garment productivity dataset.")
     
@@ -174,24 +177,24 @@ if page == "📊 Executive Overview":
     if df is not None:
         # Productivity trend insight
         df_sorted = df.sort_values("date")
-        recent = df_sorted.tail(100)["actual_productivity"].mean()
-        earlier = df_sorted.head(100)["actual_productivity"].mean()
+        recent = df_sorted.tail(100)["actual_productivity_pct"].mean()
+        earlier = df_sorted.head(100)["actual_productivity_pct"].mean()
         pct_change = (recent - earlier) / earlier * 100 if earlier != 0 else 0
         
         insight_card(
             "Productivity Trend",
             f"{pct_change:+.1f}% change (recent vs early period)",
-            f"Recent 100 records: {recent:.1%} | Early 100 records: {earlier:.1%} | Source: UCI Dataset | Limitation: Single factory, Bangladesh 2015",
+            f"Recent 100 records: {recent:.1f}% | Early 100 records: {earlier:.1f}% | Source: UCI Dataset | Limitation: Single factory, Bangladesh 2015",
             "success" if pct_change > 0 else "warning"
         )
         
         # Department gap
-        dept_perf = df.groupby("department")["actual_productivity"].mean()
+        dept_perf = df.groupby("department")["actual_productivity_pct"].mean()
         gap = dept_perf.max() - dept_perf.min()
         insight_card(
             "Department Performance Gap",
-            f"{gap:.1%} between best and worst department",
-            f"Best: {dept_perf.idxmax()} ({dept_perf.max():.1%}) | Worst: {dept_perf.idxmin()} ({dept_perf.min():.1%}) | Investigate process differences",
+            f"{gap:.1f} pp between best and worst department",
+            f"Best: {dept_perf.idxmax()} ({dept_perf.max():.1f}%) | Worst: {dept_perf.idxmin()} ({dept_perf.min():.1f}%) | Investigate process differences",
             "warning"
         )
         
@@ -225,10 +228,10 @@ elif page == "🏭 Manufacturing & Production":
         # KPI Row
         c1, c2, c3, c4, c5, c6 = st.columns(6)
         c1.metric("Records", f"{s['records']:,}")
-        c2.metric("Mean Actual", f"{s['mean_actual']:.1%}")
-        c3.metric("Mean Targeted", f"{s['mean_targeted']:.1%}")
-        c4.metric("Avg Gap", f"{s['gap']:+.2%}", delta_color="inverse" if s['gap'] < 0 else "normal")
-        c5.metric("Std Dev", f"{s['std_actual']:.3f}")
+        c2.metric("Mean Actual Productivity", f"{s['mean_actual_pct']:.1f}%")
+        c3.metric("Mean Targeted Productivity", f"{s['mean_targeted_pct']:.1f}%")
+        c4.metric("Avg Gap (Actual - Target)", f"{s['gap_pct']:+.1f} pp", delta_color="inverse" if s['gap_pct'] < 0 else "normal")
+        c5.metric("Std Dev", f"{s['std_actual_pct']:.1f}%")
         c6.metric("Departments", df["department"].nunique())
         
         st.markdown("---")
@@ -240,288 +243,103 @@ elif page == "🏭 Manufacturing & Production":
             col1, col2 = st.columns(2)
             with col1:
                 fig = productivity_trend_chart(df, height=400)
-                chart_container(fig, "Daily Productivity: Actual vs Target", "UCI Dataset", "2015")
+                chart_container(fig, "Daily Actual vs Targeted Productivity", "UCI Dataset", "2015")
             with col2:
                 fig = quarterly_productivity_chart(df, height=400)
-                chart_container(fig, "Quarterly Productivity Comparison", "UCI Dataset", "2015")
+                chart_container(fig, "Quarterly Productivity: Actual vs Targeted", "UCI Dataset", "2015")
         
         with tabs[1]:
             col1, col2 = st.columns(2)
             with col1:
                 fig = productivity_distribution_chart(df, height=400)
-                chart_container(fig, "Productivity Distribution", "UCI Dataset", "2015")
+                chart_container(fig, "Distribution of Actual Productivity", "UCI Dataset", "2015")
             with col2:
                 fig = productivity_box_plot(df, height=400)
-                chart_container(fig, "Productivity by Department (Box Plot)", "UCI Dataset", "2015")
+                chart_container(fig, "Productivity Variation by Department", "UCI Dataset", "2015")
         
         with tabs[2]:
             col1, col2 = st.columns(2)
             with col1:
                 fig = overtime_vs_productivity_chart(df, height=400)
-                chart_container(fig, "Overtime vs Productivity", "UCI Dataset", "2015")
+                chart_container(fig, "Relationship Between Overtime and Productivity", "UCI Dataset", "2015")
             with col2:
                 fig = incentive_vs_productivity_chart(df, height=400)
-                chart_container(fig, "Incentive vs Productivity", "UCI Dataset", "2015")
+                chart_container(fig, "Relationship Between Financial Incentive and Productivity", "UCI Dataset", "2015")
             
             col3, col4 = st.columns(2)
             with col3:
                 fig = wip_vs_productivity_chart(df, height=400)
-                chart_container(fig, "WIP vs Productivity", "UCI Dataset", "2015")
+                chart_container(fig, "Work in Progress vs Actual Productivity", "UCI Dataset", "2015")
             with col4:
                 fig = smv_vs_productivity_chart(df, height=400)
-                chart_container(fig, "SMV vs Productivity", "UCI Dataset", "2015")
+                chart_container(fig, "Standard Minute Value vs Productivity", "UCI Dataset", "2015")
             
             col5, col6 = st.columns(2)
             with col5:
                 fig = workers_vs_productivity_chart(df, height=400)
-                chart_container(fig, "Team Size vs Productivity", "UCI Dataset", "2015")
+                chart_container(fig, "Number of Workers vs Actual Productivity", "UCI Dataset", "2015")
             with col6:
                 fig = idle_time_chart(df, height=400)
-                chart_container(fig, "Idle Time vs Productivity", "UCI Dataset", "2015")
+                chart_container(fig, "Idle Time vs Actual Productivity", "UCI Dataset", "2015")
         
         with tabs[3]:
             col1, col2 = st.columns(2)
             with col1:
                 fig = productivity_by_department_chart(df, height=400)
-                chart_container(fig, "Mean Productivity by Department", "UCI Dataset", "2015")
+                chart_container(fig, "Average Productivity by Department", "UCI Dataset", "2015")
             with col2:
                 fig = productivity_by_team_chart(df, height=400)
-                chart_container(fig, "Top 15 Teams by Productivity", "UCI Dataset", "2015")
+                chart_container(fig, "Top 15 Production Teams by Average Productivity", "UCI Dataset", "2015")
             
             col3, col4 = st.columns(2)
             with col3:
                 fig = style_change_chart(df, height=400)
-                chart_container(fig, "Style Changes Impact", "UCI Dataset", "2015")
+                chart_container(fig, "Productivity Distribution by Number of Style Changes", "UCI Dataset", "2015")
             with col4:
                 fig = correlation_heatmap_chart(df, height=450)
-                chart_container(fig, "Feature Correlation Matrix", "UCI Dataset", "2015")
+                chart_container(fig, "Correlation Between Manufacturing Variables", "UCI Dataset", "2015")
         
         with tabs[4]:
             col1, col2 = st.columns(2)
             with col1:
                 fig = day_of_week_chart(df, height=400)
-                chart_container(fig, "Productivity by Day of Week", "UCI Dataset", "2015")
+                chart_container(fig, "Average Productivity by Day of Week", "UCI Dataset", "2015")
             with col2:
-                # Monthly trend
-                df["month"] = df["date"].dt.month
-                monthly = df.groupby("month").agg(
-                    actual=("actual_productivity", "mean"),
-                    targeted=("targeted_productivity", "mean"),
+                # Monthly trend using percentage columns
+                monthly = df.groupby(df["date"].dt.month).agg(
+                    actual_pct=("actual_productivity_pct", "mean"),
+                    targeted_pct=("targeted_productivity_pct", "mean"),
                 ).reset_index()
+                monthly["month_name"] = monthly["date"].apply(lambda m: pd.Timestamp(2024, m, 1).strftime("%b"))
                 from app.components.charts import dual_axis_chart
-                fig = dual_axis_chart(monthly, "month", "actual", "targeted", "Monthly Productivity Trend", "Actual", "Targeted", height=400)
+                fig = dual_axis_chart(
+                    monthly, "month_name", "actual_pct", "targeted_pct",
+                    "Monthly Productivity Trend",
+                    "Actual Productivity (%)", "Targeted Productivity (%)",
+                    height=400
+                )
+                fig.update_layout(xaxis_title="Month")
                 chart_container(fig, "Monthly Productivity Trend", "UCI Dataset", "2015")
         
         # Data Table (expandable)
         with st.expander("📋 Detailed Data Table"):
-            st.dataframe(df, use_container_width=True, hide_index=True)
+            # Show with display names
+            display_df = df[[
+                "date", "quarter", "department", "day", "team",
+                "targeted_productivity_pct", "actual_productivity_pct", "productivity_gap_pct",
+                "smv", "wip", "over_time", "incentive", "idle_time", "idle_men",
+                "no_of_style_change", "no_of_workers"
+            ]].copy()
+            display_df.columns = [
+                "Production Date", "Production Period", "Department", "Day of Week", "Production Team",
+                "Targeted Productivity (%)", "Actual Productivity (%)", "Gap (pp)",
+                "SMV (min)", "WIP", "Overtime (min)", "Incentive (BDT)", "Idle Time (min)", "Idle Workers",
+                "Style Changes", "Workers"
+            ]
+            st.dataframe(display_df, use_container_width=True, hide_index=True)
         
     except (FileNotFoundError, ValueError, OSError) as e:
         empty_state(f"Manufacturing data unavailable: {e}")
-
-
-# ============================================================
-# QUALITY ASSURANCE
-# ============================================================
-elif page == "🔍 Quality Assurance":
-    st.header("Quality Assurance & Defect Detection")
-    
-    from src.dataset_registry import read_registry
-    reg = read_registry()
-    quality_ds = [r for r in reg if "quality" in r.get("intended_use", "").lower() or "defect" in r.get("dataset_name", "").lower() or "fabric" in r.get("dataset_name", "").lower()]
-    
-    if quality_ds:
-        ds = quality_ds[0]
-        st.info(f"**Dataset:** {ds['dataset_name']} | **Status:** {ds['acquisition_status']} | **Source:** {ds['publisher']} | **Licence:** {ds['licence']}")
-        
-        if ds["acquisition_status"] == "VERIFIED_DOWNLOADED":
-            st.success("Dataset acquired. Implement defect classification visualisations here.")
-            # Placeholder for actual quality charts
-            empty_state("Quality defect classification charts will appear here once image dataset is processed.")
-        else:
-            empty_state(
-                f"Dataset not yet acquired. Status: {ds['acquisition_status']}. "
-                f"Source: {ds['source_url']}. "
-                f"Restrictions: {ds['restrictions']}",
-                icon="🔬"
-            )
-    else:
-        empty_state(
-            "No verified fabric defect dataset acquired yet. "
-            "Investigated sources: AITEX Fabric Image Database, DME Fabric Defect Detection Dataset. "
-            "Access and reuse rights require verification.",
-            icon="🔬"
-        )
-    
-    # Acquisition status for all quality-related datasets
-    st.markdown("---")
-    section_header("Quality Dataset Acquisition Status")
-    quality_related = [r for r in reg if any(kw in r.get("dataset_name", "").lower() for kw in ["fabric", "defect", "quality", "textile", "aitex", "dme"])]
-    if quality_related:
-        st.dataframe(pd.DataFrame(quality_related)[["dataset_id", "dataset_name", "publisher", "acquisition_status", "licence", "restrictions"]], use_container_width=True, hide_index=True)
-
-
-# ============================================================
-# SUPPLY CHAIN & TRADE
-# ============================================================
-elif page == "🚚 Supply Chain & Trade":
-    st.header("Supply Chain & Export Intelligence")
-    
-    from src.dataset_registry import read_registry
-    reg = read_registry()
-    sc_ds = [r for r in reg if "supply" in r.get("intended_use", "").lower() or "trade" in r.get("intended_use", "").lower() or "export" in r.get("intended_use", "").lower() or "comtrade" in r.get("dataset_id", "").lower()]
-    
-    if sc_ds:
-        for ds in sc_ds:
-            with st.expander(f"📦 {ds['dataset_name']} — {ds['acquisition_status']}"):
-                st.write(f"**Publisher:** {ds['publisher']}")
-                st.write(f"**Source:** {ds['source_url']}")
-                st.write(f"**Licence:** {ds['licence']}")
-                st.write(f"**Restrictions:** {ds['restrictions']}")
-                st.write(f"**Intended Use:** {ds['intended_use']}")
-                if ds["acquisition_status"] == "VERIFIED_LISTED_DOWNLOAD_UNCONFIRMED":
-                    st.warning("Download not yet verified. Requires UN Comtrade API key registration.")
-    else:
-        empty_state(
-            "No verified supply chain trade dataset acquired. "
-            "Target sources: UN Comtrade (HS 61/62), Sri Lanka Export Development Board, Dept of Census & Statistics. "
-            "UN Comtrade requires free API key registration.",
-            icon="🚚"
-        )
-    
-    st.markdown("---")
-    section_header("Planned Supply Chain Analyses")
-    st.markdown("""
-    Once genuine trade data is acquired, this dashboard will provide:
-    - **Apparel export value trends** (HS 61 knitted, HS 62 woven) — time series
-    - **Top export destinations** — ranked horizontal bar chart
-    - **Export market composition** — donut chart by country
-    - **Product category analysis** — grouped bars by HS sub-heading
-    - **Export concentration** — Herfindahl-Hirschman Index
-    - **Historical forecasting** — with explicit forecast region (if sufficient observations)
-    - **Currency & unit transparency** — USD, reporting period, classification
-    """)
-
-
-# ============================================================
-# HUMAN RESOURCES
-# ============================================================
-elif page == "👥 Human Resources":
-    st.header("Human Resources & Workforce Analytics")
-    
-    from src.dataset_registry import read_registry
-    reg = read_registry()
-    hr_ds = [r for r in reg if "hr" in r.get("intended_use", "").lower() or "workforce" in r.get("intended_use", "").lower() or "labour" in r.get("intended_use", "").lower() or "employment" in r.get("intended_use", "").lower() or "ilostat" in r.get("dataset_id", "").lower() or "enterprise" in r.get("dataset_id", "").lower()]
-    
-    if hr_ds:
-        for ds in hr_ds:
-            with st.expander(f"👥 {ds['dataset_name']} — {ds['acquisition_status']}"):
-                st.write(f"**Publisher:** {ds['publisher']}")
-                st.write(f"**Source:** {ds['source_url']}")
-                st.write(f"**Licence:** {ds['licence']}")
-                st.write(f"**Restrictions:** {ds['restrictions']}")
-                st.write(f"**Intended Use:** {ds['intended_use']}")
-    else:
-        empty_state(
-            "No verified workforce dataset acquired. "
-            "Target sources: ILOSTAT (public API), World Bank Enterprise Survey Sri Lanka (registration required), "
-            "Sri Lanka Dept of Census & Statistics. ILOSTAT bulk download available without registration.",
-            icon="👥"
-        )
-    
-    st.markdown("---")
-    section_header("Planned HR Analyses")
-    st.markdown("""
-    Once genuine workforce data is acquired:
-    - **Employment trends** — line chart by year
-    - **Employment by economic activity** — horizontal bar (ISIC categories)
-    - **Gender composition** — stacked bar or donut where available
-    - **Labour force participation** — time series
-    - **Industry-level comparisons** — apparel vs other sectors
-    - **Wage indicators** — where published
-    - **Clear distinction** — national stats vs enterprise survey vs company reports
-    """)
-
-
-# ============================================================
-# FINANCE & BUSINESS PERFORMANCE
-# ============================================================
-elif page == "💰 Finance & Business Performance":
-    st.header("Financial & Business Performance Analytics")
-    
-    from src.dataset_registry import read_registry
-    reg = read_registry()
-    fin_ds = [r for r in reg if "finance" in r.get("intended_use", "").lower() or "financial" in r.get("intended_use", "").lower() or "cse" in r.get("dataset_id", "").lower() or "annual" in r.get("dataset_name", "").lower()]
-    
-    if fin_ds:
-        for ds in fin_ds:
-            with st.expander(f"💰 {ds['dataset_name']} — {ds['acquisition_status']}"):
-                st.write(f"**Publisher:** {ds['publisher']}")
-                st.write(f"**Source:** {ds['source_url']}")
-                st.write(f"**Licence:** {ds['licence']}")
-                st.write(f"**Restrictions:** {ds['restrictions']}")
-    else:
-        empty_state(
-            "No verified financial dataset acquired. "
-            "Target sources: Colombo Stock Exchange company disclosures, public annual reports, "
-            "World Bank Enterprise Survey financial indicators. "
-            "Must clearly identify company, accounting period, currency, and consolidation status.",
-            icon="💰"
-        )
-    
-    st.markdown("---")
-    section_header("Planned Financial Analyses")
-    st.markdown("""
-    Once genuine financial data is acquired:
-    - **Revenue trends** — line chart by company/year
-    - **Operating margin comparison** — grouped bar
-    - **Financial ratio analysis** — profitability, liquidity, leverage
-    - **Year-on-year growth** — waterfall or grouped bars
-    - **Cash flow trends** — where available
-    - **Company comparisons** — only for comparable statements
-    - **Currency & period labels** — on every chart
-    """)
-
-
-# ============================================================
-# SUSTAINABILITY & ENERGY
-# ============================================================
-elif page == "🌱 Sustainability & Energy":
-    st.header("Sustainability & Energy Intelligence")
-    
-    from src.dataset_registry import read_registry
-    reg = read_registry()
-    sus_ds = [r for r in reg if "sustain" in r.get("intended_use", "").lower() or "energy" in r.get("intended_use", "").lower() or "impact" in r.get("dataset_name", "").lower() or "mas" in r.get("publisher", "").lower()]
-    
-    if sus_ds:
-        for ds in sus_ds:
-            with st.expander(f"🌱 {ds['dataset_name']} — {ds['acquisition_status']}"):
-                st.write(f"**Publisher:** {ds['publisher']}")
-                st.write(f"**Source:** {ds['source_url']}")
-                st.write(f"**Licence:** {ds['licence']}")
-                st.write(f"**Restrictions:** {ds['restrictions']}")
-                st.write(f"**Intended Use:** {ds['intended_use']}")
-    else:
-        empty_state(
-            "No verified sustainability dataset acquired. "
-            "Target sources: MAS Holdings public Impact Reports, Sri Lanka energy statistics, "
-            "World Bank environmental indicators. "
-            "Must preserve MAS reporting periods, metric definitions, units, and publication references.",
-            icon="🌱"
-        )
-    
-    st.markdown("---")
-    section_header("Planned Sustainability Analyses")
-    st.markdown("""
-    Once genuine sustainability data is acquired:
-    - **Renewable energy %** — KPI card + trend
-    - **Electricity/water consumption** — line charts
-    - **Waste generation & treatment** — stacked bar
-    - **Carbon emissions** — trend (scope 1/2/3 where disclosed)
-    - **Renewable vs non-renewable** — composition chart
-    - **Target vs actual** — where MAS publishes targets
-    - **Clear units & periods** — kWh, m³, tonnes CO₂e, FY
-    """)
 
 
 # ============================================================
@@ -565,7 +383,28 @@ elif page == "📁 Data Explorer":
         col1, col2 = st.columns(2)
         with col1:
             st.write("**Sample Records (first 20)**")
-            st.dataframe(df.head(20), use_container_width=True, hide_index=True)
+            # Display with proper column names
+            display_cols = {
+                "date": "Production Date",
+                "quarter": "Production Period",
+                "department": "Department",
+                "day": "Day of Week",
+                "team": "Production Team",
+                "targeted_productivity_pct": "Targeted Productivity (%)",
+                "actual_productivity_pct": "Actual Productivity (%)",
+                "productivity_gap_pct": "Gap (pp)",
+                "smv": "SMV (min)",
+                "wip": "WIP",
+                "over_time": "Overtime (min)",
+                "incentive": "Incentive (BDT)",
+                "idle_time": "Idle Time (min)",
+                "idle_men": "Idle Workers",
+                "no_of_style_change": "Style Changes",
+                "no_of_workers": "Workers",
+            }
+            sample_df = df[list(display_cols.keys())].head(20).copy()
+            sample_df.columns = [display_cols[c] for c in sample_df.columns]
+            st.dataframe(sample_df, use_container_width=True, hide_index=True)
         with col2:
             st.write("**Missing Value Summary**")
             miss = missing_summary(df)
@@ -573,9 +412,9 @@ elif page == "📁 Data Explorer":
         
         st.write("**Data Quality Score:**", f"{basic_quality_score(df):.1%}")
         st.write("**Shape:**", df.shape)
-        st.write("**Date Range:**", df["date"].min(), "to", df["date"].max())
-        st.write("**Departments:**", df["department"].unique().tolist())
-        st.write("**Teams:**", sorted(df["team"].unique().tolist()))
+        st.write("**Date Range:**", df["date"].min().strftime("%Y-%m-%d"), "to", df["date"].max().strftime("%Y-%m-%d"))
+        st.write("**Departments:**", sorted(df["department"].unique().tolist()))
+        st.write("**Teams:**", sorted([f"Team {int(t)}" for t in df["team"].unique()]))
         
     except (FileNotFoundError, ValueError, OSError) as e:
         st.warning(f"Dataset not loaded: {e}")
@@ -613,7 +452,7 @@ elif page == "🤖 ML Models":
         # Validation methodology
         st.markdown("---")
         section_header("Validation Methodology")
-        st.mark("""
+        st.markdown("""
         - **Data Split**: Chronological by week — earlier 80% weeks for training, later 20% for holdout
         - **Model Selection**: GroupKFold (5 folds, grouped by week) on training data only — mean CV R²
         - **Holdout Evaluation**: Selected model evaluated **once** on untouched holdout weeks
@@ -643,7 +482,7 @@ elif page == "🤖 ML Models":
                     prediction_vs_actual_chart_manufacturing,
                 )
                 fig = prediction_vs_actual_chart_manufacturing(y_test.values, y_pred, height=350)
-                chart_container(fig, "Predicted vs Actual (Holdout)", "Trained Model", "Holdout Weeks")
+                chart_container(fig, "Predicted vs Actual Productivity (Holdout)", "Trained Model", "Holdout Weeks")
             with col2:
                 from departments.manufacturing import residual_chart_manufacturing
                 fig = residual_chart_manufacturing(y_test.values, y_pred, height=350)
@@ -728,4 +567,3 @@ elif page == "ℹ️ About & Methodology":
     This is an independent research and portfolio project. MAS Holdings has not commissioned, endorsed, or approved it. 
     Publicly available reports are used only as published sources. No confidential or internal company data is used.
     """)
-

@@ -19,8 +19,13 @@ def test_ingest_garment():
 def test_clean_garment():
     raw = ingest_garment()
     clean = clean_garment(raw)
-    assert clean["actual_productivity"].between(0, 1).all()
+    # Productivity values can exceed 1.0 (overachievement) - not clipped
+    assert clean["actual_productivity"].notna().all()
     assert clean["wip"].isna().sum() == 0
+    # Percentage columns should exist
+    assert "actual_productivity_pct" in clean.columns
+    assert "targeted_productivity_pct" in clean.columns
+    assert "productivity_gap_pct" in clean.columns
 
 
 def test_no_week_overlap():

@@ -15,7 +15,7 @@
     "attribution": "UCI ML Repository",
     "registration_required": "No",
     "restrictions": "None stated; cite source",
-    "retrieval_date": "2026-12-06",
+    "retrieval_date": "2026-12-07",
     "acquisition_status": "VERIFIED_DOWNLOADED",
     "intended_use": "Manufacturing productivity prediction and analysis"
   },
@@ -35,7 +35,7 @@
     "attribution": "MAS Holdings (public report)",
     "registration_required": "No",
     "restrictions": "Corporate published data; cite publication",
-    "retrieval_date": "2026-12-06",
+    "retrieval_date": "2026-12-07",
     "acquisition_status": "VERIFIED_LISTED_DOWNLOAD_UNCONFIRMED",
     "intended_use": "Sustainability KPI tracking (company-reported)"
   },
@@ -55,7 +55,7 @@
     "attribution": "World Bank Enterprise Surveys",
     "registration_required": "Yes",
     "restrictions": "Microdata access subject to registration and terms",
-    "retrieval_date": "2026-12-06",
+    "retrieval_date": "2026-12-07",
     "acquisition_status": "VERIFIED_ACCESS_RESTRICTED",
     "intended_use": "HR and finance industry indicators"
   },
@@ -75,7 +75,7 @@
     "attribution": "ILO ILOSTAT",
     "registration_required": "No (API available)",
     "restrictions": "Attribution required",
-    "retrieval_date": "2026-12-06",
+    "retrieval_date": "2026-12-07",
     "acquisition_status": "VERIFIED_LISTED_DOWNLOAD_UNCONFIRMED",
     "intended_use": "HR workforce analytics"
   },
@@ -95,7 +95,7 @@
     "attribution": "UN Comtrade",
     "registration_required": "API key (free tier)",
     "restrictions": "Rate limits",
-    "retrieval_date": "2026-12-06",
+    "retrieval_date": "2026-12-07",
     "acquisition_status": "VERIFIED_LISTED_DOWNLOAD_UNCONFIRMED",
     "intended_use": "Supply chain export analysis"
   },
@@ -115,7 +115,7 @@
     "attribution": "AITEX",
     "registration_required": "Yes",
     "restrictions": "Verify reuse rights before redistribution",
-    "retrieval_date": "2026-12-06",
+    "retrieval_date": "2026-12-07",
     "acquisition_status": "NOT_VERIFIED",
     "intended_use": "Quality defect detection (future)"
   }
